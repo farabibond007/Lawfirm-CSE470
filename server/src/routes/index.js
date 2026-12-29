@@ -18,6 +18,9 @@ router.use('/tasks', require('./taskRoutes'));
 router.use('/messages', require('./messageRoutes'));
 router.use('/reviews', require('./reviewRoutes'));
 router.use('/leaderboard', require('./leaderboardRoutes'));
+router.use('/consultations', require('./consultationRoutes'));
+router.use('/hearings', require('./hearingRoutes'));
+router.use('/complaints', require('./complaintRoutes'));
 router.use('/billing', require('./billingRoutes'));
 router.use('/', require('./documentRoutes')); // /documents/..., /cases/:caseId/documents
 

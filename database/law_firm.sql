@@ -44,6 +44,10 @@ CREATE TABLE lawyers (
     is_verified      TINYINT(1) NOT NULL DEFAULT 0,
     verified_by      INT DEFAULT NULL,
     verified_at      TIMESTAMP NULL,
+    is_suspended          TINYINT(1) NOT NULL DEFAULT 0,
+    first_meeting_enabled TINYINT(1) NOT NULL DEFAULT 0,
+    first_meeting_fee     DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    first_meeting_minutes SMALLINT NOT NULL DEFAULT 15,
     FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
     FOREIGN KEY (verified_by) REFERENCES users(user_id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
@@ -64,8 +68,9 @@ CREATE TABLE cases (
     opposing_party   VARCHAR(150) DEFAULT NULL,
     court_name      VARCHAR(200) DEFAULT NULL,
     case_number     VARCHAR(100) DEFAULT NULL,
-    status          ENUM('Pending','Awaiting Agreement','Accepted','Rejected','In Progress','Waiting for Documents','Scheduled for Hearing','Closed','Won','Lost') 
+    status          ENUM('Pending','Awaiting Agreement','Accepted','Rejected','In Progress','Waiting for Documents','Scheduled for Hearing','Closed','Won','Lost','Settled','Withdrawn') 
                   NOT NULL DEFAULT 'Pending',
+    outcome_summary TEXT DEFAULT NULL,
     created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (client_id) REFERENCES clients(client_id) ON DELETE CASCADE,
@@ -91,7 +96,10 @@ CREATE TABLE case_tasks (
 -- ============================================================
 CREATE TABLE appointments (
     appointment_id  INT AUTO_INCREMENT PRIMARY KEY,
-    case_id         INT NOT NULL,
+    case_id         INT DEFAULT NULL, -- NULL for a first consultation
+    appointment_type ENUM('Case','Consultation') NOT NULL DEFAULT 'Case',
+    fee             DECIMAL(10,2) DEFAULT NULL,
+    duration_minutes SMALLINT DEFAULT NULL,
     client_id       INT NOT NULL,
     lawyer_id       INT NOT NULL,
     appointment_date DATE NOT NULL,
@@ -151,6 +159,36 @@ CREATE TABLE availability_overrides (
     is_available  TINYINT(1) NOT NULL,
     PRIMARY KEY (lawyer_id, override_date, session_slot),
     FOREIGN KEY (lawyer_id) REFERENCES lawyers(lawyer_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- HEARINGS TABLE (Feature #15)
+CREATE TABLE IF NOT EXISTS hearings (
+    hearing_id        INT AUTO_INCREMENT PRIMARY KEY,
+    case_id           INT NOT NULL,
+    hearing_date      DATE NOT NULL,
+    summary           TEXT DEFAULT NULL,
+    next_hearing_date DATE DEFAULT NULL,
+    reminder_sent_at  TIMESTAMP NULL,
+    created_at        TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY (case_id, hearing_date),
+    FOREIGN KEY (case_id) REFERENCES cases(case_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- COMPLAINTS TABLE (Feature #23)
+CREATE TABLE IF NOT EXISTS complaints (
+    complaint_id INT AUTO_INCREMENT PRIMARY KEY,
+    client_id    INT NOT NULL,
+    lawyer_id    INT NOT NULL,
+    category     ENUM('Unresponsiveness','Overcharging','Unprofessional Conduct','Other') NOT NULL,
+    description  TEXT NOT NULL,
+    status       ENUM('Open','Dismissed','Warned','Suspended') NOT NULL DEFAULT 'Open',
+    admin_note   VARCHAR(500) DEFAULT NULL,
+    decided_by   INT DEFAULT NULL,
+    decided_at   TIMESTAMP NULL,
+    created_at   TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (client_id) REFERENCES clients(client_id) ON DELETE CASCADE,
+    FOREIGN KEY (lawyer_id) REFERENCES lawyers(lawyer_id) ON DELETE CASCADE,
+    FOREIGN KEY (decided_by) REFERENCES users(user_id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 -- ============================================================
